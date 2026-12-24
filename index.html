@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' blob:; img-src data: blob:; media-src blob: data:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>Team preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:500 16px system-ui,sans-serif;color:#fff;background:#101016}
+#entry{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at bottom,#28233b,#101016)}
+#entry section{width:min(90%,425px);text-align:center;padding:32px 10px}#entry h1{font-size:31px;letter-spacing:-.05em;margin:14px 0}#entry p{line-height:1.55;color:#cec8dd}
+#entry .dot{display:inline-block;width:20px;height:20px;background:#ffd568;border-radius:50%}
+.stage{position:relative}#wait{position:absolute;top:12px;right:12px;padding:8px 14px;background:#161322e8;border-radius:12px;font-size:13px;color:#ffdfa0}
+button:disabled{opacity:.45;cursor:wait}
+@media(max-width:460px){header b{white-space:nowrap}header button{font-size:12px;padding:10px}}
+</style></head><body>
+<div id="entry"><section><span class="dot"></span><h1>Team preview</h1><p id="message" role="status">Open the complete invitation link to see this preview.</p></section></div>
+<script>
+const $=s=>document.querySelector(s)
+window.addEventListener('hashchange',()=>location.reload())
+async function start(){
+ const fragment=location.hash.slice(1)
+ if(!/^[\w-]{43}$/.test(fragment))return
+ $('#message').textContent='Opening preview…'
+ const raw=Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0))
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ async function asset(name){
+  const response=await fetch(name+'.bin',{credentials:'omit'})
+  if(!response.ok)throw Error('Load failed')
+  const data=new Uint8Array(await response.arrayBuffer())
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+ }
+ const {style,html,studio}=JSON.parse(new TextDecoder().decode(await asset('preview')))
+ document.title='Between Tabs · Birdy in Neo'
+ const css=document.createElement('style');css.textContent=style;document.head.append(css)
+ $('#entry').outerHTML=html
+ const v=$('video'),d=$('dialog'),demo=$('#demo'),intro=$('#intro'),frame=$('iframe')
+ demo.disabled=intro.disabled=true
+ v.controls=false
+ $('#try').onclick=()=>{v.pause();d.showModal();frame.srcdoc=studio}
+ $('#back').onclick=()=>d.close()
+ d.onclose=()=>frame.removeAttribute('srcdoc')
+ intro.onclick=()=>{v.currentTime=0;v.play()}
+ demo.onclick=()=>{v.currentTime=27;v.play()}
+ v.ontimeupdate=()=>{intro.setAttribute('aria-current',String(v.currentTime<27));demo.setAttribute('aria-current',String(v.currentTime>=27))}
+ document.addEventListener('keydown',e=>{if(v.controls&&e.code==='Space'&&!d.open&&e.target===document.body){e.preventDefault();if(v.paused)v.play();else v.pause()}})
+ try{
+ const pieces=await Promise.all(['part-a','part-b'].map(asset))
+ v.onloadedmetadata=()=>{v.controls=true;intro.disabled=demo.disabled=false;$('#wait').hidden=true}
+ v.onerror=()=>{$('#wait').hidden=false;$('#wait').textContent='Playback unavailable. Try a different browser.'}
+ v.src=URL.createObjectURL(new Blob(pieces,{type:'video/mp4'}))
+ }catch{$('#wait').textContent='Film unavailable. Reload to try again.'}
+}
+start().catch(()=>{if($('#message'))$('#message').textContent='Check the full invitation link and your connection, then reload.'})
+</script></body></html>
